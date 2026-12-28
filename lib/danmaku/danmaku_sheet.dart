@@ -10,6 +10,7 @@ import '../widgets/focusable_list_tile.dart';
 import '../widgets/overlay_sheet.dart';
 import '../widgets/pill_input_decoration.dart';
 import '../widgets/video_controls/sheets/base_video_control_sheet.dart';
+import 'danmaku_filter.dart';
 import 'danmaku_models.dart';
 import 'danmaku_session.dart';
 import 'danmaku_settings.dart';
@@ -95,6 +96,15 @@ class _DanmakuSheetState extends State<DanmakuSheet> {
               if (_session.hasManualChoice)
                 FocusableListTile(title: const Text('恢复自动匹配'), onTap: () => unawaited(_session.resetChoice())),
               FocusableListTile(
+                title: const Text('屏蔽设置'),
+                subtitle: Text(danmakuBlockedText(_session)),
+                trailing: const AppIcon(Symbols.chevron_right_rounded),
+                onTap: () async {
+                  await OverlaySheetController.of(context).push<void>(builder: (_) => const DanmakuFilterSheet());
+                  if (mounted) setState(() {});
+                },
+              ),
+              FocusableListTile(
                 enabled: false,
                 title: Text('时间偏移：${offset == 0 ? '无' : '弹幕${offset > 0 ? '推迟' : '提前'} ${offset.abs()} 秒'}'),
               ),
@@ -110,6 +120,101 @@ class _DanmakuSheetState extends State<DanmakuSheet> {
           ),
         );
       },
+    );
+  }
+}
+
+String danmakuBlockedText(DanmakuSession session) {
+  final filter = DanmakuFilter.fromSettings(SettingsService.instance);
+  final blocked = session.comments.where(filter.blocks).length;
+  return '本集屏蔽 $blocked / ${session.comments.length} 条';
+}
+
+/// Block by type, colour and keyword.
+class DanmakuFilterSheet extends StatefulWidget {
+  const DanmakuFilterSheet({super.key});
+
+  @override
+  State<DanmakuFilterSheet> createState() => _DanmakuFilterSheetState();
+}
+
+class _DanmakuFilterSheetState extends State<DanmakuFilterSheet> {
+  final _settings = SettingsService.instance;
+  final _word = TextEditingController();
+  final _wordFocus = FocusNode(debugLabel: 'DanmakuBlockedWord');
+
+  @override
+  void dispose() {
+    _word.dispose();
+    _wordFocus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _write<T>(Pref<T> pref, T value) async {
+    await _settings.write(pref, value);
+    if (mounted) setState(() {});
+  }
+
+  Widget _toggle(String title, BoolPref pref, {bool autofocus = false}) {
+    final blocked = _settings.read(pref);
+    return FocusableListTile(
+      autofocus: autofocus,
+      title: Text(title),
+      trailing: Text(blocked ? '已屏蔽' : '显示'),
+      onTap: () => unawaited(_write(pref, !blocked)),
+    );
+  }
+
+  void _addWord() {
+    final word = _word.text.trim();
+    _word.clear();
+    final words = _settings.read(DanmakuPrefs.blockedWords);
+    if (word.isEmpty || words.contains(word)) return;
+    unawaited(_write(DanmakuPrefs.blockedWords, [...words, word]));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final words = _settings.read(DanmakuPrefs.blockedWords);
+    return BaseVideoControlSheet(
+      title: '屏蔽设置',
+      icon: Symbols.block_rounded,
+      onBack: () => OverlaySheetController.of(context).pop(),
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          _toggle('滚动弹幕', DanmakuPrefs.blockScroll, autofocus: true),
+          _toggle('顶部固定弹幕', DanmakuPrefs.blockTop),
+          _toggle('底部固定弹幕', DanmakuPrefs.blockBottom),
+          _toggle('彩色弹幕', DanmakuPrefs.blockColored),
+          FocusableListTile(enabled: false, title: Text(danmakuBlockedText(DanmakuSession.instance))),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: FocusableTextField(
+              controller: _word,
+              focusNode: _wordFocus,
+              tvTextInputAutoOpenBehavior: TvTextInputAutoOpenBehavior.never,
+              decoration: pillInputDecoration(
+                context,
+                hintText: '添加屏蔽词',
+                prefixIcon: const AppIcon(Symbols.add_rounded, size: 20),
+              ),
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _addWord(),
+            ),
+          ),
+          for (final word in words)
+            FocusableListTile(
+              key: ValueKey(word),
+              title: Text(word),
+              trailing: const AppIcon(Symbols.close_rounded),
+              onTap: () {
+                unawaited(_write(DanmakuPrefs.blockedWords, [...words]..remove(word)));
+                OverlaySheetController.maybeOf(context)?.refocus();
+              },
+            ),
+        ],
+      ),
     );
   }
 }

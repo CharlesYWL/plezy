@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:plezy/danmaku/danmaku_client.dart';
 import 'package:plezy/danmaku/danmaku_clock.dart';
+import 'package:plezy/danmaku/danmaku_filter.dart';
 import 'package:plezy/danmaku/danmaku_matcher.dart';
 import 'package:plezy/danmaku/danmaku_models.dart';
 
@@ -62,6 +63,25 @@ void main() {
     expect(findEpisode(shifted, 3)?.id, 3);
     final extras = [ep(1, '【dandan】 第1话 x'), ep(2, '【dandan】 C1 Opening')];
     expect(findEpisode(extras, 2), isNull);
+  });
+
+  test('filter blocks by type, colour and keyword', () {
+    DanmakuComment c(int mode, int color, String text) =>
+        DanmakuComment(time: Duration.zero, mode: mode, color: color, text: text);
+    final scroll = c(1, 0xFFFFFF, 'Hello 前方高能');
+    final bottom = c(4, 0xFFFFFF, 'b');
+    final top = c(5, 0xFFFFFF, 't');
+    final red = c(1, 0xFE0302, 'r');
+    final all = [scroll, bottom, top, red];
+    Iterable<DanmakuComment> kept(DanmakuFilter f) => all.where((x) => !f.blocks(x));
+
+    expect(kept(DanmakuFilter()), all);
+    expect(kept(DanmakuFilter(top: true)), [scroll, bottom, red]);
+    expect(kept(DanmakuFilter(bottom: true)), [scroll, top, red]);
+    expect(kept(DanmakuFilter(scroll: true)), [bottom, top]);
+    expect(kept(DanmakuFilter(colored: true)), [scroll, bottom, top]);
+    expect(kept(DanmakuFilter(words: ['hello'])), [bottom, top, red]);
+    expect(kept(DanmakuFilter(words: ['', '  '])), all);
   });
 
   test('cursor emits once, survives jitter and does not flood after a seek', () {

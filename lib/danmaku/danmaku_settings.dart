@@ -44,6 +44,14 @@ abstract final class DanmakuPrefs {
   static const opacity = IntPref('danmaku_opacity', defaultValue: 80);
   static const area = IntPref('danmaku_area', defaultValue: 50);
 
+  static const blockScroll = BoolPref('danmaku_block_scroll');
+  static const blockTop = BoolPref('danmaku_block_top');
+  static const blockBottom = BoolPref('danmaku_block_bottom');
+  static const blockColored = BoolPref('danmaku_block_colored');
+  static const blockedWords = StringListPref('danmaku_blocked_words');
+
+  static const filters = <Pref<Object?>>[blockScroll, blockTop, blockBottom, blockColored, blockedWords];
+
   static final choices = JsonPref<Map<String, DanmakuShowChoice>>(
     'danmaku_show_choices',
     defaultValue: const {},

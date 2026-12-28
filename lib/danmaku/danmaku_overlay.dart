@@ -8,6 +8,7 @@ import '../mpv/mpv.dart';
 import '../services/pip_service.dart';
 import '../services/settings_service.dart';
 import 'danmaku_clock.dart';
+import 'danmaku_filter.dart';
 import 'danmaku_models.dart';
 import 'danmaku_session.dart';
 import 'danmaku_settings.dart';
@@ -37,6 +38,9 @@ class _DanmakuOverlayState extends State<DanmakuOverlay> {
     DanmakuPrefs.area,
   ]);
 
+  late final Listenable _filterPrefs = _settings.listenableOfAll(DanmakuPrefs.filters);
+
+  late DanmakuFilter _filter = DanmakuFilter.fromSettings(_settings);
   DanmakuController<void>? _screen;
   DanmakuCursor _cursor = DanmakuCursor(const []);
   List<DanmakuComment> _comments = const [];
@@ -49,6 +53,7 @@ class _DanmakuOverlayState extends State<DanmakuOverlay> {
     super.initState();
     _session.addListener(_onSession);
     _prefs.addListener(_onPrefs);
+    _filterPrefs.addListener(_onFilter);
     _timer = Timer.periodic(_tick, (_) => _advance());
     _openAfterFrame();
   }
@@ -73,6 +78,7 @@ class _DanmakuOverlayState extends State<DanmakuOverlay> {
     _timer?.cancel();
     _session.removeListener(_onSession);
     _prefs.removeListener(_onPrefs);
+    _filterPrefs.removeListener(_onFilter);
     super.dispose();
   }
 
@@ -97,6 +103,12 @@ class _DanmakuOverlayState extends State<DanmakuOverlay> {
     _screen?.updateOption(_option());
   }
 
+  void _onFilter() {
+    _filter = DanmakuFilter.fromSettings(_settings);
+    // Newly blocked comments may already be on screen.
+    _screen?.clear();
+  }
+
   DanmakuOption _option() => DanmakuOption(
     fontSize: _settings.read(DanmakuPrefs.fontSize).toDouble(),
     opacity: _settings.read(DanmakuPrefs.opacity) / 100,
@@ -119,6 +131,7 @@ class _DanmakuOverlayState extends State<DanmakuOverlay> {
     if (step.jumped) screen.clear();
     if (!running) return;
     for (final comment in step.due) {
+      if (_filter.blocks(comment)) continue;
       screen.addDanmaku(
         DanmakuContentItem<void>(
           comment.text,
