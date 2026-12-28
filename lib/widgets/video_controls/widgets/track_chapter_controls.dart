@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/services.dart';
 
+import '../../../danmaku/danmaku_session.dart';
+import '../../../danmaku/danmaku_settings.dart';
+import '../../../danmaku/danmaku_sheet.dart';
+import '../../../services/settings_service.dart';
 import '../../../focus/dpad_navigator.dart';
 import '../../../mpv/mpv.dart';
 import '../../../media/media_source_info.dart';
@@ -180,6 +184,40 @@ class TrackChapterControls extends StatelessWidget {
           ),
         );
         buttonIndex++;
+
+        if (!state.isLive) {
+          final currentIndex = buttonIndex;
+          buttons.add(
+            ListenableBuilder(
+              listenable: Listenable.merge([
+                DanmakuSession.instance,
+                SettingsService.instance.listenable(DanmakuPrefs.enabled),
+              ]),
+              builder: (context, _) {
+                final isOn =
+                    SettingsService.instance.read(DanmakuPrefs.enabled) &&
+                    DanmakuSession.instance.status == DanmakuStatus.ready;
+                return _buildTrackButton(
+                  buttonIndex: currentIndex,
+                  icon: Symbols.chat_rounded,
+                  isActive: isOn,
+                  checked: isOn,
+                  tooltip: '弹幕',
+                  semanticLabel: '弹幕',
+                  semanticValue: danmakuStatusText(DanmakuSession.instance),
+                  buttons: buttons,
+                  onPressed: () {
+                    state.onCancelAutoHide?.call();
+                    OverlaySheetController.of(
+                      context,
+                    ).show(builder: (_) => const DanmakuSheet()).whenComplete(() => state.onStartAutoHide?.call());
+                  },
+                );
+              },
+            ),
+          );
+          buttonIndex++;
+        }
 
         {
           final currentIndex = buttonIndex;

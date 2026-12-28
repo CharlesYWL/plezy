@@ -38,6 +38,20 @@ void main() {
     expect(rankCandidates(const DanmakuQuery(title: '魂环', season: 0, episode: 1), [right]), isEmpty);
   });
 
+  test('spin-offs that merely contain the title are not the show', () {
+    final junk = [
+      anime('哈利波特八部：魔法史诗全回顾(2026)【动漫】from 360'),
+      anime('哈利·波特与魔法石(2026)【电视剧】from tencent'),
+      anime('创造哈利·波特的世界(2009)【纪录片】from renren'),
+    ];
+    expect(rankCandidates(const DanmakuQuery(title: '哈利·波特', season: 1, episode: 1), junk), isEmpty);
+    for (final a in junk) {
+      expect(isDifferentWork('哈利·波特', a.title), isTrue);
+    }
+    expect(isDifferentWork('千岁同学', '千岁同学 第2部分(2026)【TV动画】from dandan'), isFalse);
+    expect(isDifferentWork('侦探已死', '侦探已经死了。 第二季(2026)【TV动画】from dandan'), isFalse);
+  });
+
   test('findEpisode prefers printed numbers, then position, and skips extras', () {
     DanmakuEpisode ep(int id, String title) => DanmakuEpisode(id: id, title: title);
     final secondCour = [ep(1, '【animeko】 第14话 a'), ep(2, '【animeko】 第15话 b')];

@@ -31,6 +31,17 @@ String baseTitle(String title) {
 String normalizeTitle(String title) =>
     baseTitle(title).toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
 
+final _partSuffix = RegExp(r'^(?:第?[0-9一二三四五六七八九十]+部分|part[0-9]+|cour[0-9]+)$');
+
+/// Whether [candidate] is [wanted] plus more words, i.e. a trailer, documentary
+/// or spin-off rather than the show. A later cour of the show is not one.
+bool isDifferentWork(String wanted, String candidate) {
+  final a = normalizeTitle(wanted);
+  final b = normalizeTitle(candidate);
+  if (a.isEmpty || a == b || !b.contains(a)) return false;
+  return !(b.startsWith(a) && _partSuffix.hasMatch(b.substring(a.length)));
+}
+
 /// Candidates that name the same show and season, best first. The server's own
 /// source order breaks ties.
 List<DanmakuAnime> rankCandidates(DanmakuQuery query, List<DanmakuAnime> animes) {
@@ -45,7 +56,7 @@ List<DanmakuAnime> rankCandidates(DanmakuQuery query, List<DanmakuAnime> animes)
     for (final name in [anime.title, ...anime.aliases]) {
       final normalized = normalizeTitle(name);
       if (normalized == wanted) return 2;
-      if (normalized.startsWith(wanted)) best = 1;
+      if (normalized.startsWith(wanted) && !isDifferentWork(query.title, name)) best = 1;
     }
     return best;
   }

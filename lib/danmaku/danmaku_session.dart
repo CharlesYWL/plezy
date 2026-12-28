@@ -185,6 +185,7 @@ class DanmakuSession extends ChangeNotifier {
     // aliases, so take its answer when the season agrees, then retry by it.
     final matched = await client.match(query);
     if (matched == null) return best;
+    if (isDifferentWork(query.title, matched.anime.title)) return best;
     final season = query.season ?? 1;
     if (query.isEpisode && seasonOf(matched.anime.title) != season) return best;
     final comments = await client.comments(matched.episode.id);
