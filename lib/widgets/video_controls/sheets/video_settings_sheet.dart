@@ -11,6 +11,8 @@ import 'package:path/path.dart' as path;
 
 import 'package:provider/provider.dart';
 
+import '../../../danmaku/danmaku_session.dart';
+import '../../../danmaku/danmaku_sheet.dart';
 import '../../../models/shader_preset.dart';
 import '../../../media/ids.dart';
 import '../../../media/media_file_info.dart';
@@ -817,6 +819,18 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
     return ListView(
       shrinkWrap: true,
       children: [
+        if (!_state.isLive)
+          ListenableBuilder(
+            listenable: DanmakuSession.instance,
+            builder: (context, _) => _SettingsMenuItem(
+              icon: Symbols.chat_rounded,
+              title: '弹幕',
+              valueText: danmakuStatusText(DanmakuSession.instance),
+              onTap: () =>
+                  unawaited(OverlaySheetController.of(context).push<void>(builder: (_) => const DanmakuSheet())),
+            ),
+          ),
+
         // Playback Speed - hidden for live TV and when user cannot control playback
         if (_state.canControl && !_state.isLive)
           StreamBuilder<double>(
